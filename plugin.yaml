@@ -1,0 +1,12 @@
+name: paperinstruments
+kind: model-provider
+version: "0.1.0"
+requires_hermes: ">=0.21.6"
+license: MIT
+description: >-
+  Paper Instruments Ultramarine (1M-token context) as a Hermes model provider.
+  Registers one provider profile and nothing else: no tools, hooks, middleware,
+  shell commands or background work.
+author: butshouldwe
+requires_env:
+  - PAPERINSTRUMENTS_API_KEY

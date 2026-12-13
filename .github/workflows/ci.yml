@@ -1,0 +1,82 @@
+name: ci
+
+# Required status checks for main:
+#   ci / verify    the plugin's unit tests against the real Hermes runtime, and
+#                  the mutant control that proves every encoded rule is guarded
+#   ci / validate  the Hermes plugin-catalog validator; its warnings are printed,
+#                  the catalog's own ok verdict gates
+# Both jobs run in the official Hermes image, pinned by digest, because Hermes
+# does not ship as a pip-installable package.
+# Actions are pinned to full commit SHAs; the tag is in the trailing comment.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    container:
+      image: nousresearch/hermes-agent@sha256:9774f4f39a9bb8c2f68ce728ed5e99ddbad282163be56764afacf88ed952b784
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve the Hermes runtime
+        run: |
+          set -euo pipefail
+          HERMES_BIN=$(command -v hermes)
+          HERMES_AGENT_ROOT=$(dirname "$(dirname "$(readlink -f "$HERMES_BIN")")")
+          test -f "$HERMES_AGENT_ROOT/providers/base.py"
+          HERMES_PY="${HERMES_PYTHON:-$HERMES_AGENT_ROOT/.venv/bin/python}"
+          test -x "$HERMES_PY"
+          echo "HERMES_PY=$HERMES_PY" >> "$GITHUB_ENV"
+          echo "HERMES_AGENT_ROOT=$HERMES_AGENT_ROOT" >> "$GITHUB_ENV"
+
+      - name: Tests
+        run: |
+          set -euo pipefail
+          "$HERMES_PY" -m unittest discover -s tests -v 2>&1 | tee /tmp/unit.out
+          if grep -q 'skipped' /tmp/unit.out; then
+            echo "skipped tests in CI: a dependency is missing"
+            exit 1
+          fi
+
+      - name: Mutant control
+        run: |
+          "$HERMES_PY" scripts/mutant_control.py
+
+  validate:
+    name: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: nousresearch/hermes-agent@sha256:9774f4f39a9bb8c2f68ce728ed5e99ddbad282163be56764afacf88ed952b784
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: hermes plugins validate
+        env:
+          HERMES_HOME: /tmp/hermes-home
+        run: |
+          set -euo pipefail
+          hermes --version
+          hermes plugins validate . | tee /tmp/validate.txt
+          hermes plugins validate --json . > /tmp/validate.json
+          python3 -c 'import json,sys; d=json.load(open("/tmp/validate.json")); bad=[c["name"] for c in d["checks"] if not c["ok"]]; [print("warning (tracked, not gating):", w) for w in d["warnings"]]; print("failed:", bad) if bad or not d["ok"] else print("validate ok"); sys.exit(1 if (bad or not d["ok"]) else 0)'
