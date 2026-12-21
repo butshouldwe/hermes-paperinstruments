@@ -20,8 +20,7 @@ without `plugins.enabled`.
 ## What the plugin changes
 
 Without the plugin, a `providers:` config entry reaches Ultramarine through Hermes's
-generic OpenAI-compatible path. Measured on Hermes 0.21.6 on 2026-12-03
-(`receipts/evidence/pi-provider/`):
+generic OpenAI-compatible path. Measured on Hermes 0.21.6 on 2026-12-03:
 
 | | Config entry | Plugin |
 |---|---|---|
@@ -54,8 +53,6 @@ except one, which the plugin overrides:
 | 429 `concurrency_limit_exceeded` | billing: stop, rotate the key | rate limit: back off and retry, keep the key |
 
 Limits are per organization, so rotating keys does not help.
-`receipts/evidence/pi-provider/builtin-verdicts.txt` has the built-in verdict for every
-documented code.
 
 ### Pricing
 
