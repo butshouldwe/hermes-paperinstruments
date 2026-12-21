@@ -1,0 +1,12 @@
+types:
+  - hermes-plugin
+
+gate_files:
+  - .github/workflows/ci.yml
+  - scripts/mutant_control.py
+  - tests/
+
+exemptions: []
+
+release:
+  tag_format: "v<version>"
